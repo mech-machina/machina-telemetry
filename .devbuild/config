@@ -1,0 +1,5 @@
+# dev-run build environment (~/src/dev-build/README.md).
+pool=go
+# Nested modules (memory/corpus, ingest/corpus, ...) require tagged agentkit and corpus modules,
+# which the pod cannot fetch; dev-run sends them from the local module cache.
+gomodules=github.com/mech-machina/*
