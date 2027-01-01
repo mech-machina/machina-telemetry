@@ -10,10 +10,41 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/prometheus/client_golang/prometheus"
 	"go.opentelemetry.io/otel"
 
 	telemetry "github.com/mech-machina/machina-telemetry"
 )
+
+func TestRegistererExposesMetricsWithoutEndpoint(t *testing.T) {
+	registry := prometheus.NewRegistry()
+	tel, err := telemetry.Setup(context.Background(), telemetry.Config{Service: "s", Registerer: registry, Output: io.Discard})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := tel.Shutdown(context.Background()); err != nil {
+			t.Error(err)
+		}
+	}()
+
+	counter, err := otel.Meter("test").Int64Counter("work.done")
+	if err != nil {
+		t.Fatal(err)
+	}
+	counter.Add(context.Background(), 1)
+
+	families, err := registry.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range families {
+		if f.GetName() == "work_done_total" {
+			return
+		}
+	}
+	t.Errorf("work_done_total is not in %d gathered families", len(families))
+}
 
 func TestSetupRejectsBadConfig(t *testing.T) {
 	for name, cfg := range map[string]telemetry.Config{
